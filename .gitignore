@@ -1,0 +1,14 @@
+## Local Flutter/Android build files
+android/local.properties
+android/.gradle/
+android/key.properties
+android/**/build/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+.idea/
+*.iml
