@@ -14,7 +14,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -32,18 +32,24 @@ jobs:
       # Create a clean Flutter project and copy our custom source over it.
       - name: Bootstrap Flutter scaffold
         run: |
+          set -euo pipefail
           cd ..
           flutter create --platforms=android --org com.example --project-name moto_tracker moto_tracker_ci
           rm -rf moto_tracker_ci/lib
           cp -R "$GITHUB_WORKSPACE/lib" moto_tracker_ci/lib
           cp "$GITHUB_WORKSPACE/pubspec.yaml" moto_tracker_ci/pubspec.yaml
           mkdir -p moto_tracker_ci/assets
-          cp -R "$GITHUB_WORKSPACE/assets/." moto_tracker_ci/assets/ || true
+          if [ -d "$GITHUB_WORKSPACE/assets" ]; then cp -R "$GITHUB_WORKSPACE/assets/." moto_tracker_ci/assets/; fi
+
           # Copy custom Android files
           cp "$GITHUB_WORKSPACE/android/app/src/main/AndroidManifest.xml" moto_tracker_ci/android/app/src/main/AndroidManifest.xml
+          cp "$GITHUB_WORKSPACE/android/app/build.gradle" moto_tracker_ci/android/app/build.gradle
+          rm -f moto_tracker_ci/android/app/build.gradle.kts
+
           mkdir -p moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker
           cp "$GITHUB_WORKSPACE/android/app/src/main/kotlin/com/example/moto_tracker/MainActivity.kt" moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker/MainActivity.kt
           cp "$GITHUB_WORKSPACE/android/app/src/main/kotlin/com/example/moto_tracker/MotoStatusWidgetProvider.kt" moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker/MotoStatusWidgetProvider.kt
+
           mkdir -p moto_tracker_ci/android/app/src/main/res/layout
           mkdir -p moto_tracker_ci/android/app/src/main/res/xml
           mkdir -p moto_tracker_ci/android/app/src/main/res/drawable
@@ -52,6 +58,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/android/app/src/main/res/xml/moto_status_widget_info.xml" moto_tracker_ci/android/app/src/main/res/xml/moto_status_widget_info.xml
           cp "$GITHUB_WORKSPACE"/android/app/src/main/res/drawable/ic_level_*.xml moto_tracker_ci/android/app/src/main/res/drawable/
           cp "$GITHUB_WORKSPACE/android/app/src/main/res/values/strings.xml" moto_tracker_ci/android/app/src/main/res/values/strings.xml
+
+          echo "Bootstrap complete"
 
       - name: Get dependencies
         working-directory: ../moto_tracker_ci
@@ -65,5 +73,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: moto-tracker-debug-apk
-          path: ../moto_tracker_ci/build/app/outputs/flutter-apk/app-debug.apk
+          path: ${{ github.workspace }}/../moto_tracker_ci/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
