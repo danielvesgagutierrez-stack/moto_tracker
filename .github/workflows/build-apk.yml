@@ -88,6 +88,20 @@ jobs:
           cp "$APP_DIR"/android/app/src/main/res/drawable/ic_level_*.xml moto_tracker_ci/android/app/src/main/res/drawable/
           cp "$APP_DIR/android/app/src/main/res/values/strings.xml" moto_tracker_ci/android/app/src/main/res/values/strings.xml
 
+          # GitHub web uploads can add a UTF-8 BOM. Groovy rejects a BOM at the
+          # start of build.gradle, so strip it from all copied text sources.
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("moto_tracker_ci")
+          patterns = ("*.dart", "*.gradle", "*.kts", "*.kt", "*.xml", "*.yaml", "*.properties")
+          for pattern in patterns:
+              for p in root.rglob(pattern):
+                  data = p.read_bytes()
+                  if data.startswith(b"\xef\xbb\xbf"):
+                      p.write_bytes(data[3:])
+                      print(f"removed BOM: {p}")
+          PY
+
           python3 - <<'PY'
           from pathlib import Path
           for rel in [
@@ -142,6 +156,25 @@ jobs:
           name: moto-tracker-debug-apk
           path: ${{ runner.temp }}/moto_tracker_ci/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+
+      - name: Show build failure details
+        if: steps.build.outcome != 'success'
+        shell: bash
+        env:
+          BUILD_LOG: ${{ runner.temp }}/moto_tracker_ci/build.log
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path(os.environ["BUILD_LOG"])
+          lines = p.read_text(errors="replace").splitlines()[-60:] if p.exists() else ["build.log missing"]
+          for line in lines:
+              line = line.strip()
+              if not line:
+                  continue
+              line = line.replace("%", "%25").replace("\r", "%0D")
+              print("::error::" + line)
+          PY
 
       - name: Fail if build failed
         if: steps.build.outcome != 'success'
