@@ -20,7 +20,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v3
+        uses: subosito/flutter-action@v2.24.0
         with:
           # Pin the SDK so the generated Android scaffold stays compatible with
           # the custom Gradle/Kotlin files in this repository.
