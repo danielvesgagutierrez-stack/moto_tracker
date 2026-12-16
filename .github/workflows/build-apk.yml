@@ -119,12 +119,30 @@ jobs:
         working-directory: ${{ runner.temp }}/moto_tracker_ci
 
       - name: Build debug APK
-        run: flutter build apk --debug
+        id: build
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter build apk --debug 2>&1 | tee build.log
         working-directory: ${{ runner.temp }}/moto_tracker_ci
 
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/moto_tracker_ci/build.log
+          if-no-files-found: warn
+
       - name: Upload APK artifact
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
           name: moto-tracker-debug-apk
           path: ${{ runner.temp }}/moto_tracker_ci/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+
+      - name: Fail if build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
