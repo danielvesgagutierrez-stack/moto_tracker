@@ -11,7 +11,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -20,58 +20,111 @@ jobs:
           java-version: "17"
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@v3
         with:
+          # Pin the SDK so the generated Android scaffold stays compatible with
+          # the custom Gradle/Kotlin files in this repository.
+          flutter-version: "3.29.0"
           channel: stable
           cache: true
 
       - name: Show Flutter version
         run: flutter --version
 
-      # This repo contains the app source but not the full Flutter platform scaffold.
-      # Create a clean Flutter project and copy our custom source over it.
-      - name: Bootstrap Flutter scaffold
+      - name: Detect app directory
+        id: appdir
+        shell: bash
         run: |
           set -euo pipefail
-          cd ..
-          flutter create --platforms=android --org com.example --project-name moto_tracker moto_tracker_ci
-          rm -rf moto_tracker_ci/lib
-          cp -R "$GITHUB_WORKSPACE/lib" moto_tracker_ci/lib
-          cp "$GITHUB_WORKSPACE/pubspec.yaml" moto_tracker_ci/pubspec.yaml
-          mkdir -p moto_tracker_ci/assets
-          if [ -d "$GITHUB_WORKSPACE/assets" ]; then cp -R "$GITHUB_WORKSPACE/assets/." moto_tracker_ci/assets/; fi
+          if [ -f "$GITHUB_WORKSPACE/pubspec.yaml" ] && [ -d "$GITHUB_WORKSPACE/lib" ]; then
+            echo "dir=$GITHUB_WORKSPACE" >> "$GITHUB_OUTPUT"
+            echo "Found app at repo root"
+          elif [ -f "$GITHUB_WORKSPACE/moto_tracker/pubspec.yaml" ] && [ -d "$GITHUB_WORKSPACE/moto_tracker/lib" ]; then
+            echo "dir=$GITHUB_WORKSPACE/moto_tracker" >> "$GITHUB_OUTPUT"
+            echo "Found app at moto_tracker/"
+          elif [ -f "$GITHUB_WORKSPACE/moto_tracker/lib/pubspec.yaml" ] && [ -d "$GITHUB_WORKSPACE/moto_tracker/lib/lib" ]; then
+            echo "dir=$GITHUB_WORKSPACE/moto_tracker/lib" >> "$GITHUB_OUTPUT"
+            echo "Found app at moto_tracker/lib/ (GitHub upload nesting)"
+          else
+            echo "ERROR: Could not find Flutter app files."
+            echo "Repo tree (depth 4):"
+            find "$GITHUB_WORKSPACE" -maxdepth 4 -type f | sort | head -200 || true
+            exit 1
+          fi
 
-          # Copy custom Android files
-          cp "$GITHUB_WORKSPACE/android/app/src/main/AndroidManifest.xml" moto_tracker_ci/android/app/src/main/AndroidManifest.xml
-          cp "$GITHUB_WORKSPACE/android/app/build.gradle" moto_tracker_ci/android/app/build.gradle
+      - name: Bootstrap Flutter scaffold
+        shell: bash
+        env:
+          APP_DIR: ${{ steps.appdir.outputs.dir }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          flutter create --platforms=android --org com.example --project-name moto_tracker moto_tracker_ci
+
+          rm -rf moto_tracker_ci/lib
+          cp -R "$APP_DIR/lib" moto_tracker_ci/lib
+          cp "$APP_DIR/pubspec.yaml" moto_tracker_ci/pubspec.yaml
+
+          mkdir -p moto_tracker_ci/assets
+          if [ -d "$APP_DIR/assets" ]; then cp -R "$APP_DIR/assets/." moto_tracker_ci/assets/; fi
+
+          cp "$APP_DIR/android/app/src/main/AndroidManifest.xml" moto_tracker_ci/android/app/src/main/AndroidManifest.xml
+
+          # Use the repository's Gradle file (Java 17 + desugaring) and remove
+          # the generated Kotlin DSL file so Gradle does not see two configs.
+          cp "$APP_DIR/android/app/build.gradle" moto_tracker_ci/android/app/build.gradle
           rm -f moto_tracker_ci/android/app/build.gradle.kts
 
           mkdir -p moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker
-          cp "$GITHUB_WORKSPACE/android/app/src/main/kotlin/com/example/moto_tracker/MainActivity.kt" moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker/MainActivity.kt
-          cp "$GITHUB_WORKSPACE/android/app/src/main/kotlin/com/example/moto_tracker/MotoStatusWidgetProvider.kt" moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker/MotoStatusWidgetProvider.kt
+          cp "$APP_DIR/android/app/src/main/kotlin/com/example/moto_tracker/MainActivity.kt" moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker/MainActivity.kt
+          cp "$APP_DIR/android/app/src/main/kotlin/com/example/moto_tracker/MotoStatusWidgetProvider.kt" moto_tracker_ci/android/app/src/main/kotlin/com/example/moto_tracker/MotoStatusWidgetProvider.kt
 
           mkdir -p moto_tracker_ci/android/app/src/main/res/layout
           mkdir -p moto_tracker_ci/android/app/src/main/res/xml
           mkdir -p moto_tracker_ci/android/app/src/main/res/drawable
           mkdir -p moto_tracker_ci/android/app/src/main/res/values
-          cp "$GITHUB_WORKSPACE/android/app/src/main/res/layout/moto_status_widget.xml" moto_tracker_ci/android/app/src/main/res/layout/moto_status_widget.xml
-          cp "$GITHUB_WORKSPACE/android/app/src/main/res/xml/moto_status_widget_info.xml" moto_tracker_ci/android/app/src/main/res/xml/moto_status_widget_info.xml
-          cp "$GITHUB_WORKSPACE"/android/app/src/main/res/drawable/ic_level_*.xml moto_tracker_ci/android/app/src/main/res/drawable/
-          cp "$GITHUB_WORKSPACE/android/app/src/main/res/values/strings.xml" moto_tracker_ci/android/app/src/main/res/values/strings.xml
+          cp "$APP_DIR/android/app/src/main/res/layout/moto_status_widget.xml" moto_tracker_ci/android/app/src/main/res/layout/moto_status_widget.xml
+          cp "$APP_DIR/android/app/src/main/res/xml/moto_status_widget_info.xml" moto_tracker_ci/android/app/src/main/res/xml/moto_status_widget_info.xml
+          cp "$APP_DIR"/android/app/src/main/res/drawable/ic_level_*.xml moto_tracker_ci/android/app/src/main/res/drawable/
+          cp "$APP_DIR/android/app/src/main/res/values/strings.xml" moto_tracker_ci/android/app/src/main/res/values/strings.xml
+
+          python3 - <<'PY'
+          from pathlib import Path
+          for rel in [
+              "moto_tracker_ci/android/app/build.gradle.kts",
+              "moto_tracker_ci/android/app/build.gradle",
+          ]:
+              p = Path(rel)
+              if not p.exists():
+                  continue
+              s = p.read_text()
+              if rel.endswith(".kts"):
+                  if "isCoreLibraryDesugaringEnabled" not in s:
+                      s = s.replace("    compileOptions {\n", "    compileOptions {\n        isCoreLibraryDesugaringEnabled = true\n", 1)
+                  if "desugar_jdk_libs" not in s:
+                      s = s.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.0.4\")", 1)
+              else:
+                  if "coreLibraryDesugaringEnabled" not in s:
+                      s = s.replace("    compileOptions {\n", "    compileOptions {\n        coreLibraryDesugaringEnabled true\n", 1)
+                  if "desugar_jdk_libs" not in s:
+                      s = s.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.0.4\"", 1)
+              p.write_text(s)
+              print(f"patched {rel}")
+          PY
 
           echo "Bootstrap complete"
 
       - name: Get dependencies
-        working-directory: ../moto_tracker_ci
         run: flutter pub get
+        working-directory: ${{ runner.temp }}/moto_tracker_ci
 
       - name: Build debug APK
-        working-directory: ../moto_tracker_ci
         run: flutter build apk --debug
+        working-directory: ${{ runner.temp }}/moto_tracker_ci
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: moto-tracker-debug-apk
-          path: ${{ github.workspace }}/../moto_tracker_ci/build/app/outputs/flutter-apk/app-debug.apk
+          path: ${{ runner.temp }}/moto_tracker_ci/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
