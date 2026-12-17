@@ -56,7 +56,6 @@ class _MotoDetailScreenState extends State<MotoDetailScreen> {
                         ? Image.network(
                             url,
                             fit: BoxFit.cover,
-                            fadeInDuration: const Duration(milliseconds: 250),
                             loadingBuilder: (context, child, progress) {
                               if (progress == null) return child;
                               return Container(

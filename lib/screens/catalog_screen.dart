@@ -269,7 +269,6 @@ class _CatalogCard extends StatelessWidget {
                     ? Image.network(
                         imageUrl,
                         fit: BoxFit.cover,
-                        fadeInDuration: const Duration(milliseconds: 250),
                         loadingBuilder: (context, child, progress) {
                           if (progress == null) return child;
                           return Container(
