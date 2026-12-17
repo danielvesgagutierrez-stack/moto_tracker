@@ -35,8 +35,11 @@ Yamaha,FZ16,2026,149cc,9490000,https://img/fz.png,Azul,#1565C0,https://img/blue.
 
       expect(items.length, 1);
       expect(items.single.fullName, 'Suzuki DR 150');
-      expect(items.single.colors, isEmpty);
-      expect(items.single.imageUrl, isNull);
+      // Sin colores explícitos, la app usa un color por defecto.
+      expect(items.single.colors.length, 1);
+      expect(items.single.colors.single.name, 'Estándar');
+      // Sin imagen real, se usa placeholder.
+      expect(items.single.imageUrl, contains('placehold.co'));
     });
   });
 }
