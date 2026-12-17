@@ -1,4 +1,4 @@
-﻿package com.example.moto_tracker
+package com.example.moto_tracker
 
 import android.content.ComponentName
 import android.content.pm.PackageManager

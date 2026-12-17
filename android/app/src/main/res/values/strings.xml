@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Moto Tracker</string>
     <string name="widget_description">Muestra el estado de mantenimiento de tu moto.</string>
