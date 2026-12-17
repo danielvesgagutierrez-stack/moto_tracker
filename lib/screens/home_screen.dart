@@ -1,14 +1,22 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 import '../services/storage_service.dart';
 import '../services/notification_service.dart';
 import '../services/widget_service.dart';
 import '../utils/status_utils.dart';
+import 'catalog_screen.dart';
 import 'part_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
+
+  const HomeScreen({
+    super.key,
+    this.themeMode = ThemeMode.system,
+    this.onThemeModeChanged,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -198,6 +206,36 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Catálogo de motos',
+            onPressed: () async {
+              final selected = await Navigator.of(context).push<String>(
+                MaterialPageRoute(builder: (_) => const CatalogScreen()),
+              );
+              if (selected != null && selected.isNotEmpty && mounted) {
+                data.profile.name = selected;
+                await _save();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Moto seleccionada: $selected')),
+                  );
+                }
+              }
+            },
+            icon: const Icon(Icons.two_wheeler),
+          ),
+          IconButton(
+            tooltip: widget.themeMode == ThemeMode.dark ? 'Modo claro' : 'Modo oscuro',
+            onPressed: () {
+              final next = widget.themeMode == ThemeMode.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark;
+              widget.onThemeModeChanged?.call(next);
+            },
+            icon: Icon(
+              widget.themeMode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
+            ),
+          ),
+          IconButton(
             tooltip: 'Permiso de notificaciones',
             onPressed: () async {
               await NotificationService().requestPermissions();
@@ -376,11 +414,16 @@ class _Gauge extends StatelessWidget {
           SizedBox(
             width: size,
             height: size,
-            child: CircularProgressIndicator(
-              value: percent / 100.0,
-              strokeWidth: 10,
-              backgroundColor: Colors.grey.shade300,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: percent / 100.0),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => CircularProgressIndicator(
+                value: value,
+                strokeWidth: 10,
+                backgroundColor: Colors.grey.shade300,
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
             ),
           ),
           Column(
@@ -433,8 +476,14 @@ class _PartCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    backgroundColor: color.withOpacity(0.15),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.15),
+                      shape: BoxShape.circle,
+                    ),
                     child: Icon(StatusUtils.iconForPart(part.name), color: color),
                   ),
                   const SizedBox(width: 10),
@@ -479,11 +528,16 @@ class _PartCard extends StatelessWidget {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: percent / 100.0,
-                        minHeight: 10,
-                        backgroundColor: Colors.grey.shade200,
-                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: percent / 100.0),
+                        duration: const Duration(milliseconds: 650),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, _) => LinearProgressIndicator(
+                          value: value,
+                          minHeight: 10,
+                          backgroundColor: Colors.grey.shade200,
+                          valueColor: AlwaysStoppedAnimation<Color>(color),
+                        ),
                       ),
                     ),
                   ),
