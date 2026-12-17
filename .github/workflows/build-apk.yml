@@ -135,14 +135,29 @@ jobs:
         working-directory: ${{ runner.temp }}/moto_tracker_ci
 
       - name: Run tests
+        id: tests
+        continue-on-error: true
         shell: bash
         run: |
+          set -o pipefail
           if compgen -G "test/*_test.dart" > /dev/null; then
-            flutter test
+            flutter test 2>&1 | tee test.log
           else
-            echo "No tests found, skipping."
+            echo "No tests found, skipping." | tee test.log
           fi
         working-directory: ${{ runner.temp }}/moto_tracker_ci
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-log
+          path: ${{ runner.temp }}/moto_tracker_ci/test.log
+          if-no-files-found: warn
+
+      - name: Fail if tests failed
+        if: steps.tests.outcome != 'success'
+        run: exit 1
 
       - name: Build debug APK
         id: build
