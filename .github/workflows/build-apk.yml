@@ -63,6 +63,8 @@ jobs:
 
           rm -rf moto_tracker_ci/lib
           cp -R "$APP_DIR/lib" moto_tracker_ci/lib
+          rm -rf moto_tracker_ci/test
+          if [ -d "$APP_DIR/test" ]; then cp -R "$APP_DIR/test" moto_tracker_ci/test; fi
           cp "$APP_DIR/pubspec.yaml" moto_tracker_ci/pubspec.yaml
 
           mkdir -p moto_tracker_ci/assets
@@ -130,6 +132,16 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
+        working-directory: ${{ runner.temp }}/moto_tracker_ci
+
+      - name: Run tests
+        shell: bash
+        run: |
+          if compgen -G "test/*_test.dart" > /dev/null; then
+            flutter test
+          else
+            echo "No tests found, skipping."
+          fi
         working-directory: ${{ runner.temp }}/moto_tracker_ci
 
       - name: Build debug APK
